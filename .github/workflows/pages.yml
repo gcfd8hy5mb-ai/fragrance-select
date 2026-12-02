@@ -1,0 +1,41 @@
+name: Deploy Fragrance Select
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: fragrance-select-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    if: ${{ hashFiles('approved-assets.zip') != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare storefront
+        run: |
+          mkdir -p dist
+          cp index.html dist/
+          unzip -q approved-assets.zip -d dist
+          for asset in hero men women unisex gift logo-dark logo-ivory bleu miss sauvage million; do
+            test -s "dist/assets/$asset.webp"
+          done
+          rm -rf dist/design
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
