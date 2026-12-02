@@ -2,7 +2,7 @@ name: Deploy Fragrance Select
 on:
   push:
     branches: [main]
-    paths: ['approved-assets.zip', 'approved-assets-hd.zip', 'hero-hd.webp', 'index.html', '.github/workflows/pages.yml']
+    paths: ['approved-assets.zip', 'approved-assets-hd.zip', 'hero-hd.webp', 'product-assets.zip', 'index.html', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,6 +30,28 @@ jobs:
             cp hero-hd.webp dist/assets/hero-hd.webp
             sed -i 's/<html lang="en">/<html lang="en" class="hd-hero">/' dist/index.html
           fi
+          python3 - <<'PY'
+          import json, pathlib, zipfile
+          allowed = {'bleu', 'miss', 'sauvage', 'million'}
+          images = {}
+          bundle = pathlib.Path('product-assets.zip')
+          if bundle.exists():
+              with zipfile.ZipFile(bundle) as z:
+                  for info in z.infolist():
+                      name = pathlib.PurePosixPath(info.filename)
+                      if info.is_dir() or len(name.parts) != 1 or name.suffix != '.webp' or name.stem not in allowed:
+                          continue
+                      if info.file_size > 5_000_000:
+                          raise ValueError('Product image exceeds 5 MB')
+                      data = z.read(info)
+                      if data[:4] != b'RIFF' or data[8:12] != b'WEBP':
+                          raise ValueError('Invalid WebP image')
+                      target = pathlib.Path('dist/assets/products') / name.name
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      target.write_bytes(data)
+                      images[name.stem] = 'assets/products/' + name.name
+          pathlib.Path('dist/product-images.js').write_text('window.FS_PRODUCT_IMAGES = ' + json.dumps(images) + ';\n')
+          PY
           rm -rf dist/design
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
