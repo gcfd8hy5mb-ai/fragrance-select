@@ -2,7 +2,7 @@ name: Deploy Fragrance Select
 on:
   push:
     branches: [main]
-    paths: ['approved-assets.zip', 'index.html']
+    paths: ['approved-assets.zip', 'approved-assets-hd.zip', 'index.html']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +20,9 @@ jobs:
         run: |
           mkdir -p dist
           cp index.html dist/
-          unzip -q approved-assets.zip -d dist
+          archive=approved-assets.zip
+          if [ -f approved-assets-hd.zip ]; then archive=approved-assets-hd.zip; fi
+          unzip -q "$archive" -d dist
           for asset in hero men women unisex gift logo-dark logo-ivory bleu miss sauvage million; do
             test -s "dist/assets/$asset.webp"
           done
