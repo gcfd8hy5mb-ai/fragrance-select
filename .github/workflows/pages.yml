@@ -2,6 +2,7 @@ name: Deploy Fragrance Select
 on:
   push:
     branches: [main]
+    paths: ['approved-assets.zip', 'index.html']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +13,6 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    if: ${{ hashFiles('approved-assets.zip') != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
