@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function owner() {
+   return request.auth != null && request.auth.token.email_verified == true
+     && exists(/databases/$(database)/documents/owners/$(request.auth.uid));
+  }
+  match /owners/{uid} { allow read, write: if false; }
+  match /privateProducts/{id} {
+   allow read: if owner();
+   allow create, update: if owner()
+     && request.resource.data.keys().hasAll(['sku','name','brand','priceCents','wholesaleCostCents','approved','featured','inventoryStatus'])
+     && request.resource.data.sku is string
+     && request.resource.data.name is string
+     && request.resource.data.brand is string
+     && request.resource.data.priceCents is int && request.resource.data.priceCents > 0
+     && request.resource.data.wholesaleCostCents is int && request.resource.data.wholesaleCostCents >= 0
+     && request.resource.data.approved is bool && request.resource.data.featured is bool
+     && request.resource.data.inventoryStatus in ['in_stock','out_of_stock','unverified'];
+   allow delete: if false;
+  }
+  match /{document=**} { allow read, write: if false; }
+ }
+}
