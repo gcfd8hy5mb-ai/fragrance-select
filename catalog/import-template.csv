@@ -1,1 +1,1 @@
-id,sku,brand,name,type,category,priceCents,currency,sizeMl,scentFamily,inventoryStatus,supplierProductId,verifiedAt,featured
+id,sku,brand,name,type,category,priceCents,currency,sizeMl,scentFamily,inventoryStatus,verifiedAt,featured,approved
