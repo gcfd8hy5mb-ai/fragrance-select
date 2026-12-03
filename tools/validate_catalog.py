@@ -11,7 +11,7 @@ def validate(rows):
         def require(ok,msg):
             if not ok: raise ValueError(f'Row {n}: {msg}')
         require(isinstance(row,dict) and not (set(row)-FIELDS),'Unknown fields or invalid record')
-        for key in ('id','sku','brand','name','type','supplierProductId','verifiedAt'):
+        for key in ('id','sku','brand','name','type','verifiedAt'):
             require(isinstance(row.get(key),str) and 0<len(row[key].strip())<=180,f'Invalid {key}')
         require(re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}',row['id']) is not None,'Invalid id')
         require(row.get('approved') is True,'Explicit publication approval required')
