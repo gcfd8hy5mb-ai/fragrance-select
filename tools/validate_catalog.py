@@ -1,11 +1,11 @@
 """Validate public catalog data; never place private supplier feeds in this repository."""
 import argparse, csv, json, pathlib, re
 from datetime import date
-FIELDS = {'id','sku','brand','name','type','category','priceCents','currency','sizeMl','scentFamily','inventoryStatus','supplierProductId','verifiedAt','featured'}
+FIELDS = {'id','sku','brand','name','type','category','priceCents','currency','sizeMl','scentFamily','inventoryStatus','verifiedAt','featured','approved'}
 CATEGORIES = {'men','women','unisex','gift'}
 def validate(rows):
     if not isinstance(rows,list): raise ValueError('Expected an array')
-    seen_id, seen_sku, seen_supplier = set(),set(),set()
+    seen_id, seen_sku = set(),set()
     output=[]
     for n,row in enumerate(rows,1):
         def require(ok,msg):
@@ -14,6 +14,7 @@ def validate(rows):
         for key in ('id','sku','brand','name','type','supplierProductId','verifiedAt'):
             require(isinstance(row.get(key),str) and 0<len(row[key].strip())<=180,f'Invalid {key}')
         require(re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}',row['id']) is not None,'Invalid id')
+        require(row.get('approved') is True,'Explicit publication approval required')
         require(row['category'] in CATEGORIES,'Invalid category')
         require(row.get('currency')=='USD','Only USD supported')
         require(type(row.get('priceCents')) is int and 0<row['priceCents']<=10000000,'Invalid retail price')
@@ -22,11 +23,11 @@ def validate(rows):
         require(row.get('inventoryStatus') in ('in_stock','out_of_stock','unverified'),'Invalid inventory status')
         require(type(row.get('featured',False)) is bool,'Invalid featured flag')
         require(date.fromisoformat(row['verifiedAt'])<=date.today(),'Future verification date')
-        for key,seen in [('id',seen_id),('sku',seen_sku),('supplierProductId',seen_supplier)]:
+        for key,seen in [('id',seen_id),('sku',seen_sku)]:
             value=row[key].strip().casefold()
             require(value not in seen,f'Duplicate {key}')
             seen.add(value)
-        output.append({**row,'price':row['priceCents']/100,'priceStatus':'verified','variants':[]})
+        output.append({**{k:v for k,v in row.items() if k!='approved'},'price':row['priceCents']/100,'priceStatus':'verified','variants':[]})
     return output
 def main():
     p=argparse.ArgumentParser()
@@ -37,6 +38,7 @@ def main():
         with a.source.open(newline='',encoding='utf-8-sig') as f: rows=list(csv.DictReader(f))
         for row in rows:
             for key in ('priceCents','sizeMl'): row[key]=int(row[key])
+            row['approved']= {'true':True,'false':False,'':False}[row.get('approved','').lower()]
             row['featured']= {'true':True,'false':False,'':False}[row.get('featured','').lower()]
             row['scentFamily']=row.get('scentFamily') or None
     else: rows=json.loads(a.source.read_text(encoding='utf-8'))
