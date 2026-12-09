@@ -24,4 +24,15 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError): export_approved([product(priceCents=-1)])
     def test_public_rejects_private(self):
         with self.assertRaises(ValueError): validate([product()])
+    def test_direct_public_stock_gate(self):
+        row=export_approved([product()])[0]
+        for status in ("out_of_stock","unverified"):
+            with self.assertRaises(ValueError): validate([{**row,"inventoryStatus":status}])
+    def test_casefold_sku(self):
+        with self.assertRaises(ValueError): export_approved([product(),product(id="test-2",sku="test-1")])
+    def test_unsafe_id(self):
+        with self.assertRaises(ValueError): export_approved([product(id="constructor")])
+    def test_public_approval_gate(self):
+        row=export_approved([product()])[0]
+        with self.assertRaises(ValueError): validate([{**row,"approved":False}])
 if __name__=="__main__": unittest.main()
