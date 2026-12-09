@@ -2,7 +2,7 @@ name: Deploy Fragrance Select
 on:
   push:
     branches: [main]
-    paths: ['approved-assets.zip', 'approved-assets-hd.zip', 'hero-hd.webp', 'product-assets.zip', 'index.html', '.github/workflows/pages.yml']
+    paths: ['approved-assets.zip', 'approved-assets-hd.zip', 'hero-hd.webp', 'product-assets.zip', 'index.html', 'catalog/public-products.json', 'tools/**', 'admin-preview/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,10 +16,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Catalog regression tests
+        run: python3 -m unittest discover -s tools -p 'test_*.py' -v
+      - name: JavaScript syntax checks
+        run: |
+          python3 - <<'PY'
+          import re, pathlib, subprocess, tempfile
+          for name in ('index.html', 'admin-preview/index.html'):
+              source = pathlib.Path(name).read_text()
+              scripts = re.findall(r'<script>(.*?)</script>', source, re.S)
+              assert scripts, name
+              for script in scripts:
+                  with tempfile.NamedTemporaryFile(suffix='.js', mode='w') as f:
+                      f.write(script)
+                      f.flush()
+                      subprocess.run(['node', '--check', f.name], check=True)
+          PY
       - name: Prepare storefront
         run: |
           mkdir -p dist
           cp index.html dist/
+          python3 tools/validate_catalog.py catalog/public-products.json dist/public-products.json
           archive=approved-assets.zip
           if [ -f approved-assets-hd.zip ]; then archive=approved-assets-hd.zip; fi
           unzip -q "$archive" -d dist
@@ -32,7 +49,7 @@ jobs:
           fi
           python3 - <<'PY'
           import json, pathlib, zipfile
-          allowed = {'bleu', 'miss', 'sauvage', 'million'}
+          allowed = {'bleu', 'miss', 'sauvage', 'million'} | {p['id'] for p in json.loads(pathlib.Path('dist/public-products.json').read_text())}
           images = {}
           bundle = pathlib.Path('product-assets.zip')
           if bundle.exists():
@@ -51,6 +68,16 @@ jobs:
                       target.write_bytes(data)
                       images[name.stem] = 'assets/products/' + name.name
           pathlib.Path('dist/product-images.js').write_text('window.FS_PRODUCT_IMAGES = ' + json.dumps(images) + ';\n')
+          PY
+          python3 - <<'PY'
+          import pathlib, json
+          root = pathlib.Path('dist')
+          products = json.loads((root/'public-products.json').read_text())
+          for p in products:
+              if not (root/'assets/products'/ (p['id']+'.webp')).is_file():
+                  raise ValueError('Approved product image missing: '+p['id'])
+          (root/'public-catalog.js').write_text('window.FS_PUBLIC_CATALOG = '+json.dumps(products, ensure_ascii=True)+';\n')
+          (root/'public-products.json').unlink()
           PY
           rm -rf dist/design
       - uses: actions/configure-pages@v5
