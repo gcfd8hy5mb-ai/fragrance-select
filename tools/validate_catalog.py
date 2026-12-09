@@ -13,14 +13,14 @@ def validate(rows):
         require(isinstance(row,dict) and not (set(row)-FIELDS),'Unknown fields or invalid record')
         for key in ('id','sku','brand','name','type','verifiedAt'):
             require(isinstance(row.get(key),str) and 0<len(row[key].strip())<=180,f'Invalid {key}')
-        require(re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}',row['id']) is not None,'Invalid id')
+        require(re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}',row['id']) is not None and row['id'] not in ('constructor','prototype','__proto__'),'Invalid id')
         require(row.get('approved') is True,'Explicit publication approval required')
         require(row['category'] in CATEGORIES,'Invalid category')
         require(row.get('currency')=='USD','Only USD supported')
         require(type(row.get('priceCents')) is int and 0<row['priceCents']<=10000000,'Invalid retail price')
         require(type(row.get('sizeMl')) is int and 0<row['sizeMl']<=5000,'Invalid bottle size')
         require(row.get('scentFamily') is None or isinstance(row['scentFamily'],str),'Invalid scent family')
-        require(row.get('inventoryStatus') in ('in_stock','out_of_stock','unverified'),'Invalid inventory status')
+        require(row.get('inventoryStatus') == 'in_stock','Only verified in-stock items may be published')
         require(type(row.get('featured',False)) is bool,'Invalid featured flag')
         require(date.fromisoformat(row['verifiedAt'])<=date.today(),'Future verification date')
         for key,seen in [('id',seen_id),('sku',seen_sku)]:
